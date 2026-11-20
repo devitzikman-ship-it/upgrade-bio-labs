@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCart } from "./CartProvider";
+import { trackEcommerce } from "@/lib/analytics";
 import { getProduct, compounds } from "@/data/products";
 import { money } from "@/lib/pricing";
-import { REWARDS } from "@/lib/totals";
+import { REWARDS, SPRAY_OFFER } from "@/lib/totals";
 import FormatChip from "@/components/ui/FormatChip";
 
 const BUMP_SLUG = "bac-water-hospira-brand";
@@ -50,9 +51,30 @@ export default function CartDrawer() {
     };
   }, [open, setOpen]);
 
+  // Fires once per open, not on every re-render while open - `open` is the
+  // only dependency on purpose, reading cart.items/total from the closure at
+  // the moment it opens rather than staying reactive to later changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    trackEcommerce("view_cart", {
+      currency: "USD",
+      value: cart.total,
+      items: cart.items.map((i) => ({
+        item_id: i.product.slug,
+        item_name: i.product.name,
+        price: i.unit,
+        quantity: i.qty,
+      })),
+    });
+  }, [open]);
+
   /** The bar spans zero to the highest reward, so every threshold has a spot. */
   const TOP_REWARD = REWARDS[REWARDS.length - 1].threshold;
-  const spent = Math.max(0, cart.totals.subtotal - cart.totals.rateDiscount);
+  const spent = Math.max(
+    0,
+    cart.totals.subtotal - cart.totals.rateDiscount - cart.totals.freeSprayCredit
+  );
   const ladderPct = Math.min(100, Math.round((spent / TOP_REWARD) * 100));
   const bump = getProduct(BUMP_SLUG);
   const hasBump = cart.items.some((i) => i.product.slug === BUMP_SLUG);
@@ -248,6 +270,42 @@ export default function CartDrawer() {
                     )}
                   </div>
 
+                  {/* Nasal spray offer. An odd number of sprays means one is
+                      still waiting for its free partner; an even number means
+                      the offer is fully used. Nothing shows with no sprays. */}
+                  {cart.totals.sprayUnits % 2 === 1 && (
+                    <div className="border-b border-line-soft bg-wash px-5 py-3">
+                      <p className="text-[13.5px] font-semibold text-teal-dark">
+                        You can add another nasal spray for free.{" "}
+                        <Link
+                          href={SPRAY_OFFER.href}
+                          onClick={() => setOpen(false)}
+                          className="underline underline-offset-2"
+                        >
+                          Click here
+                        </Link>
+                      </p>
+                      <p className="mt-0.5 text-[12.5px] text-muted">
+                        Same spray or a different one. The lower-priced spray is the free one.
+                      </p>
+                    </div>
+                  )}
+                  {cart.totals.freeSprayUnits > 0 && cart.promo && (
+                    <div className="border-b border-line-soft px-5 py-2.5">
+                      <p className="text-[12.5px] text-muted">
+                        Discount codes and the bundle discount don&apos;t apply to nasal sprays
+                        while the free nasal spray offer is in your cart.
+                      </p>
+                    </div>
+                  )}
+                  {cart.totals.freeSprayUnits > 0 && cart.totals.sprayUnits % 2 === 0 && (
+                    <div className="border-b border-line-soft bg-wash px-5 py-3">
+                      <p className="text-[13.5px] font-semibold text-teal-dark">
+                        Free nasal spray applied ✓
+                      </p>
+                    </div>
+                  )}
+
                   {/* 2. Bundle ladder. Suppressed entirely while a code is
                       applied: prompting for "1 more compound to save 20%" when
                       that 20% cannot be taken on top of a 25% code would be
@@ -277,7 +335,7 @@ export default function CartDrawer() {
                     {cart.items.map(({ product, qty, unit, total, size, key }) => (
                       <li key={key} className="flex gap-3 px-5 py-4">
                         <Link
-                          href={`/products/${product.slug}`}
+                          href={`/product/${product.slug}`}
                           onClick={() => setOpen(false)}
                           className="relative h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-surface-2"
                         >
@@ -292,7 +350,7 @@ export default function CartDrawer() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <Link
-                              href={`/products/${product.slug}`}
+                              href={`/product/${product.slug}`}
                               onClick={() => setOpen(false)}
                               className="text-[15px] font-semibold leading-tight hover:text-teal-dark"
                             >
@@ -300,7 +358,21 @@ export default function CartDrawer() {
                             </Link>
                             <button
                               type="button"
-                              onClick={() => cart.remove(product.slug, size)}
+                              onClick={() => {
+                                trackEcommerce("remove_from_cart", {
+                                  currency: "USD",
+                                  value: unit * qty,
+                                  items: [
+                                    {
+                                      item_id: product.slug,
+                                      item_name: product.name,
+                                      price: unit,
+                                      quantity: qty,
+                                    },
+                                  ],
+                                });
+                                cart.remove(product.slug, size);
+                              }}
                               aria-label={`Remove ${product.name}${size ? `, ${size}` : ""}`}
                               className="shrink-0 text-muted hover:text-ink"
                             >
@@ -388,14 +460,20 @@ export default function CartDrawer() {
                       <dt className="text-muted">Subtotal</dt>
                       <dd>{money(cart.subtotal)}</dd>
                     </div>
-                    {cart.discount > 0 && (
+                    {cart.totals.freeSprayCredit > 0 && (
+                      <div className="flex justify-between text-teal-dark">
+                        <dt>Free Nasal Spray</dt>
+                        <dd>−{money(cart.totals.freeSprayCredit)}</dd>
+                      </div>
+                    )}
+                    {cart.discount - cart.totals.freeSprayCredit > 0.005 && (
                       <div className="flex justify-between text-teal-dark">
                         <dt>
                           {cart.discountSource === "promo"
                             ? `${cart.promo?.code} (−${Math.round(cart.discountRate * 100)}%)`
                             : `Bundle Discount (−${Math.round(cart.discountRate * 100)}%)`}
                         </dt>
-                        <dd>−{money(cart.discount)}</dd>
+                        <dd>−{money(cart.discount - cart.totals.freeSprayCredit)}</dd>
                       </div>
                     )}
                     <div className="flex justify-between">

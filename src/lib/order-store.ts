@@ -44,6 +44,18 @@ export type OrderInput = {
   totalCents: number;
   distinctCompounds: number;
   discountRate: number;
+  /** Affiliate attribution, from the ubl_ref cookie. Null on an unreferred order. */
+  refCode: string | null;
+  affiliateId: string | null;
+  commissionCents: number;
+  /** "How did you hear about us?" - optional at checkout, both null if skipped. */
+  heardAbout: string | null;
+  heardAboutDetail: string | null;
+  /** True if the ubl_research_ref cookie was present at checkout - see
+   *  lib/research-ref.ts. Always a real boolean, never null - "was this
+   *  visitor referred" has a definite answer even when everything else about
+   *  the order is unknown. */
+  researchRef: boolean;
   items: {
     slug: string;
     name: string;
@@ -82,11 +94,41 @@ export async function createOrder(input: OrderInput): Promise<OrderResult> {
     order_notes: input.notes,
     shipping_name: input.shippingName,
     shipping_address: input.shippingAddress,
+    ref_code: input.refCode,
+    affiliate_id: input.affiliateId,
+    commission_cents: input.commissionCents,
+    heard_about: input.heardAbout,
+    heard_about_detail: input.heardAboutDetail,
+    research_ref: input.researchRef,
     ...money,
   };
 
   let { data, error } = await db.from("orders").insert(rich).select("id").single();
   let legacy = false;
+
+  // Affiliate columns (0005), heard_about columns (0008) and research_ref
+  // (0009) can each be missing independently of the rest of the rich shape -
+  // a store that has run some but not all migrations should still get the
+  // order saved, just without whichever columns aren't there yet, rather
+  // than falling all the way back to the pre-0004 legacy shape. Retried
+  // without those six keys specifically before assuming the whole rich shape
+  // is unavailable.
+  if (isMissingSchema(error)) {
+    const {
+      ref_code,
+      affiliate_id,
+      commission_cents,
+      heard_about,
+      heard_about_detail,
+      research_ref,
+      ...richWithoutOptional
+    } = rich;
+    void ref_code; void affiliate_id; void commission_cents; void heard_about; void heard_about_detail; void research_ref;
+    const retry = await db.from("orders").insert(richWithoutOptional).select("id").single();
+    if (!isMissingSchema(retry.error)) {
+      ({ data, error } = retry);
+    }
+  }
 
   if (isMissingSchema(error)) {
     legacy = true;
@@ -104,6 +146,12 @@ export async function createOrder(input: OrderInput): Promise<OrderResult> {
         payment_method: input.paymentMethod,
         phone: input.phone ?? "",
         order_notes: input.notes ?? "",
+        ref_code: input.refCode ?? "",
+        affiliate_id: input.affiliateId ?? "",
+        commission_cents: input.commissionCents,
+        heard_about: input.heardAbout ?? "",
+        heard_about_detail: input.heardAboutDetail ?? "",
+        research_ref: input.researchRef,
       },
       ...money,
     };
@@ -191,6 +239,7 @@ export type StoredOrder = {
   paymentMethod: string;
   status: string;
   email: string | null;
+  phone: string | null;
   shippingName: string | null;
   shippingAddress: Record<string, string> | null;
   subtotalCents: number;
@@ -198,8 +247,18 @@ export type StoredOrder = {
   shippingCents: number;
   totalCents: number;
   wooOrderId: number | null;
+  refCode: string | null;
+  affiliateId: string | null;
+  commissionCents: number;
   createdAt: string;
-  items: { name: string; size: string | null; quantity: number; lineCents: number }[];
+  items: {
+    slug: string | null;
+    name: string;
+    size: string | null;
+    quantity: number;
+    unitCents: number;
+    lineCents: number;
+  }[];
 };
 
 /**
@@ -212,6 +271,50 @@ export type StoredOrder = {
  *
  * Selects `*` because which columns exist depends on whether 0004 has run.
  */
+/**
+ * Shared by getOrder and getOrderByNumber - one row shape, two lookup keys.
+ * `data` matches whatever the untyped Supabase row previously was here
+ * (unchanged from before this was split out) - not narrowed to
+ * Record<string, unknown>, since several fields below are assigned directly
+ * to StoredOrder's typed properties with no per-field cast.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapOrderRow(data: any): StoredOrder {
+  const addr = (data.shipping_address ?? null) as Record<string, string> | null;
+
+  return {
+    id: data.id,
+    // Post-migration it is its own column; pre-migration it was packed into
+    // the address blob, with stripe_session_id as the last resort.
+    orderNumber: data.order_number ?? addr?.order_number ?? data.stripe_session_id ?? "",
+    paymentMethod: data.payment_method ?? addr?.payment_method ?? "card",
+    status: data.status ?? "pending_payment",
+    email: data.email ?? null,
+    phone: data.phone ?? null,
+    shippingName: data.shipping_name ?? null,
+    shippingAddress: addr,
+    subtotalCents: data.subtotal_cents ?? 0,
+    discountCents: data.discount_cents ?? 0,
+    shippingCents: data.shipping_cents ?? 0,
+    totalCents: data.total_cents ?? 0,
+    wooOrderId: data.woo_order_id ?? addr?.woo_order_id ?? null,
+    refCode: data.ref_code ?? (addr?.ref_code || null),
+    affiliateId: data.affiliate_id ?? (addr?.affiliate_id || null),
+    commissionCents: data.commission_cents ?? Number(addr?.commission_cents ?? 0),
+    createdAt: data.created_at,
+    items: (data.order_items ?? []).map(
+      (i: Record<string, unknown>) => ({
+        slug: (i.product_slug as string | null) ?? null,
+        name: String(i.product_name ?? ""),
+        size: (i.size as string | null) ?? null,
+        quantity: Number(i.quantity ?? 0),
+        unitCents: Number(i.unit_cents ?? 0),
+        lineCents: Number(i.line_cents ?? 0),
+      })
+    ),
+  };
+}
+
 export async function getOrder(id: string): Promise<StoredOrder | null> {
   // A malformed uuid makes Postgres raise rather than return no rows, so it is
   // rejected before it reaches the query.
@@ -229,32 +332,29 @@ export async function getOrder(id: string): Promise<StoredOrder | null> {
     .maybeSingle();
 
   if (error || !data) return null;
+  return mapOrderRow(data);
+}
 
-  const addr = (data.shipping_address ?? null) as Record<string, string> | null;
+/**
+ * Same as getOrder, keyed by the customer-facing order number (e.g.
+ * "UBL-72CP-6SNS") instead of the database id - what order/pending has
+ * available in its URL (?ref=...), since a Zelle/CashApp order never gets
+ * the database id exposed to the browser the way a card order's return_url
+ * does.
+ */
+export async function getOrderByNumber(orderNumber: string): Promise<StoredOrder | null> {
+  const trimmed = orderNumber.trim();
+  if (!trimmed) return null;
 
-  return {
-    id: data.id,
-    // Post-migration it is its own column; pre-migration it was packed into
-    // the address blob, with stripe_session_id as the last resort.
-    orderNumber: data.order_number ?? addr?.order_number ?? data.stripe_session_id ?? "",
-    paymentMethod: data.payment_method ?? addr?.payment_method ?? "card",
-    status: data.status ?? "pending_payment",
-    email: data.email ?? null,
-    shippingName: data.shipping_name ?? null,
-    shippingAddress: addr,
-    subtotalCents: data.subtotal_cents ?? 0,
-    discountCents: data.discount_cents ?? 0,
-    shippingCents: data.shipping_cents ?? 0,
-    totalCents: data.total_cents ?? 0,
-    wooOrderId: data.woo_order_id ?? addr?.woo_order_id ?? null,
-    createdAt: data.created_at,
-    items: (data.order_items ?? []).map(
-      (i: Record<string, unknown>) => ({
-        name: String(i.product_name ?? ""),
-        size: (i.size as string | null) ?? null,
-        quantity: Number(i.quantity ?? 0),
-        lineCents: Number(i.line_cents ?? 0),
-      })
-    ),
-  };
+  const db = getSupabaseAdmin();
+  if (!db) return null;
+
+  const { data, error } = await db
+    .from("orders")
+    .select("*, order_items(*)")
+    .eq("order_number", trimmed)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return mapOrderRow(data);
 }

@@ -1856,5 +1856,38 @@ export const WOO_PRODUCTS: Record<string, WooProduct> = {
         ]
       }
     ]
+  },
+  "ghk-cu-cream": {
+    "id": 4348,
+    "name": "GHK-Cu Cream",
+    "variations": [
+      {
+        "id": 4349,
+        "price": 79,
+        "options": [
+          "50ml"
+        ]
+      }
+    ]
+  },
+  "vial-slider-container": {
+    "id": 4254,
+    "name": "Vial Slider Container",
+    "variations": []
+  },
+  "dihexa-capsules": {
+    "id": 4351,
+    "name": "Dihexa Capsules",
+    "variations": []
+  },
+  "vial-storage-case": {
+    "id": 4352,
+    "name": "Vial Storage Case",
+    "variations": []
+  },
+  "nad-sublingual-tablets": {
+    "id": 4600,
+    "name": "NAD+ Sublingual Dissolvable Tablets (Mint Flavor)",
+    "variations": []
   }
 };

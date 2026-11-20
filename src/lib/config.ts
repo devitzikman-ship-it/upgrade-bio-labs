@@ -66,7 +66,7 @@ export const FORMAT_META = {
   vial: {
     label: "Vials",
     title: "Lyophilized Vials",
-    sub: "Reconstitute to your own protocol. Widest compound selection, lowest cost per mg.",
+    sub: "Robust Compound Selection, lowest cost per mg.",
     color: "var(--color-vial)",
     text: "var(--color-vial)",
     wash: "var(--color-vial-wash)",
@@ -74,7 +74,7 @@ export const FORMAT_META = {
   spray: {
     label: "Sprays",
     title: "Sprays",
-    sub: "Pre-mixed, measured actuation. No reconstitution, no needles, no BAC water.",
+    sub: "Pre-mixed, measured actuation.",
     color: "var(--color-spray)",
     // brand teal measures 3.02 on white, so text uses the darkened step
     text: "var(--color-teal-dark)",
@@ -83,15 +83,23 @@ export const FORMAT_META = {
   capsule: {
     label: "Capsules",
     title: "Capsules",
-    sub: "Pre-dosed oral. The simplest to handle and the simplest to store.",
+    sub: "The simplest to handle and the simplest to store.",
     color: "var(--color-capsule)",
     text: "var(--color-capsule-text)",
     wash: "var(--color-capsule-wash)",
   },
+  tablet: {
+    label: "Tablets",
+    title: "Sublingual Tablets",
+    sub: "Pre-dosed, dissolves under the tongue.",
+    color: "var(--color-tablet)",
+    text: "var(--color-tablet-text)",
+    wash: "var(--color-tablet-wash)",
+  },
   supply: {
     label: "Supplies",
     title: "Supplies",
-    sub: "Bacteriostatic water and reconstitution consumables.",
+    sub: "Bacteriostatic water.",
     color: "var(--color-supply)",
     text: "#4B7185",
     wash: "var(--color-supply-wash)",
@@ -99,12 +107,12 @@ export const FORMAT_META = {
 } as const;
 
 export const GOAL_META = {
-  recovery: { title: "Recovery & Repair", sub: "tendon, ligament, gut lining", tint: "var(--color-goal-recovery)" },
-  metabolic: { title: "Weight & Metabolic", sub: "incretin pathways, body composition", tint: "var(--color-goal-metabolic)" },
-  cognitive: { title: "Focus & Mood", sub: "nootropic, anxiolytic, sleep", tint: "var(--color-goal-cognitive)" },
-  longevity: { title: "Longevity & Energy", sub: "mitochondrial, cellular, NAD", tint: "var(--color-goal-longevity)" },
-  skin: { title: "Skin & Hair", sub: "collagen, dermal, follicle", tint: "var(--color-goal-skin)" },
-  immune: { title: "Immune & Gut", sub: "modulation, barrier integrity", tint: "var(--color-goal-immune)" },
+  recovery: { title: "Tissue & Cellular Research", sub: "tendon, ligament, gut lining", tint: "var(--color-goal-recovery)" },
+  metabolic: { title: "Metabolic Signaling Research", sub: "incretin pathways, body composition", tint: "var(--color-goal-metabolic)" },
+  cognitive: { title: "Neurological Research", sub: "nootropic, anxiolytic, sleep", tint: "var(--color-goal-cognitive)" },
+  longevity: { title: "Cellular Aging Research", sub: "mitochondrial, cellular, NAD", tint: "var(--color-goal-longevity)" },
+  skin: { title: "Dermal & Matrix Research", sub: "collagen, dermal, follicle", tint: "var(--color-goal-skin)" },
+  immune: { title: "Immune Signaling Research", sub: "modulation, barrier integrity", tint: "var(--color-goal-immune)" },
 } as const;
 
 export const GOAL_ORDER = ["recovery", "metabolic", "cognitive", "longevity", "skin", "immune"] as const;

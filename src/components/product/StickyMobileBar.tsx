@@ -9,6 +9,9 @@ import { useCart } from "@/components/cart/CartProvider";
 
 /** Below 1024px the buy box unsticks, so this takes over past the hero. */
 export default function StickyMobileBar({ product: p }: { product: Product }) {
+  // `product` arrives already live-priced from the server - see BuyBox.tsx
+  // for the same note.
+
   const { add } = useCart();
   const [show, setShow] = useState(false);
   const reduce = useReducedMotion();

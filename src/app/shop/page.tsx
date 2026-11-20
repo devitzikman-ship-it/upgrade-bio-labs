@@ -4,6 +4,7 @@ import ShopBrowser from "@/components/shop/ShopBrowser";
 import ShopSkeleton from "@/components/shop/ShopSkeleton";
 import { products } from "@/data/products";
 import { SITE } from "@/lib/config";
+import { withCachedPricingForAll } from "@/lib/price-cache";
 
 export const metadata: Metadata = {
   title: "Shop all research peptides",
@@ -12,6 +13,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/shop" },
 };
 
+// Reads from Supabase's price_cache, not WooCommerce directly (see
+// lib/price-cache.ts) - fast and cheap regardless of catalog size, so this
+// window just avoids a redundant Supabase round trip on every request. The
+// "Update Prices" button in /admin syncs Supabase AND clears this page's
+// cache together, for whenever someone doesn't want to wait 5 minutes.
+export const revalidate = 300;
+
 const itemList = {
   "@context": "https://schema.org",
   "@type": "ItemList",
@@ -19,7 +27,7 @@ const itemList = {
   itemListElement: products.map((p, i) => ({
     "@type": "ListItem",
     position: i + 1,
-    url: `${SITE.url}/products/${p.slug}`,
+    url: `${SITE.url}/product/${p.slug}`,
     name: p.name,
   })),
 };
@@ -33,7 +41,8 @@ const breadcrumb = {
   ],
 };
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const priced = await withCachedPricingForAll(products);
   return (
     <>
       <script
@@ -48,7 +57,7 @@ export default function ShopPage() {
           shell-rendered. The fallback mirrors the real grid so hydration does
           not shift the page. */}
       <Suspense fallback={<ShopSkeleton />}>
-        <ShopBrowser />
+        <ShopBrowser products={priced} />
       </Suspense>
     </>
   );

@@ -23,8 +23,7 @@ export default function FormatSection() {
         <Reveal className="mb-9 max-w-[54ch]">
           <h2 className="t-display-lg">Three Formats, One Catalog</h2>
           <p className="mt-3 text-[17px] leading-relaxed text-muted">
-            The same tested compounds, presented three ways. Pick the handling
-            that fits your protocol.
+            The same tested compounds, presented three ways.
           </p>
         </Reveal>
 
@@ -64,7 +63,16 @@ export default function FormatSection() {
                       {count} compounds
                     </p>
                     <p className="mt-1.5 hidden flex-1 text-[15px] leading-relaxed text-muted sm:block">
-                      {meta.sub}
+                      {/* First sentence only on this compact homepage card -
+                          the full description still shows in full on
+                          /formats, where there's room for it. Only adds a
+                          period back if splitting actually removed one (a
+                          single-sentence sub, with nothing to split off,
+                          already ends in its own period). */}
+                      {(() => {
+                        const first = meta.sub.split(". ")[0];
+                        return first.endsWith(".") ? first : `${first}.`;
+                      })()}
                     </p>
                     <span
                       className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold sm:mt-5 sm:gap-2 sm:text-[15px]"

@@ -5,14 +5,28 @@ import { getProduct, products } from "@/data/products";
 import { reviewsFor } from "@/data/reviews";
 import { SITE } from "@/lib/config";
 import { testStepsFor } from "@/lib/testing";
+import { withCachedPricingForAll } from "@/lib/price-cache";
 import Gallery from "@/components/product/Gallery";
 import BuyBox from "@/components/product/BuyBox";
+import ViewItemTracker from "@/components/product/ViewItemTracker";
 import StickyMobileBar from "@/components/product/StickyMobileBar";
-import ProductCard from "@/components/product/ProductCard";
+import RelatedProducts from "@/components/product/RelatedProducts";
 import ShippingAccordion from "@/components/product/ShippingAccordion";
 import CoaViewer from "@/components/product/CoaViewer";
+import NasalSprayOffer from "@/components/product/NasalSprayOffer";
+import ProductProfileSection from "@/components/product/ProductProfile";
+import { PROFILES } from "@/data/product-profiles";
 
 export const dynamicParams = false;
+
+// Re-rendered server-side on this schedule. Cheap now: pages read from
+// Supabase's price_cache, not WooCommerce directly (see lib/price-cache.ts)
+// - a customer's page load was never the thing that needed a long window,
+// WooCommerce's own response time was. This window just avoids a redundant
+// Supabase round trip on every single request; the "Update Prices" button
+// still forces an immediate refresh (both the sync AND this page cache) for
+// whenever someone doesn't want to wait.
+export const revalidate = 300;
 
 export function generateStaticParams() {
   return products.map((p) => ({ slug: p.slug }));
@@ -31,7 +45,7 @@ export async function generateMetadata({
   return {
     title: `${p.name} - ${spec} | Research Use Only`,
     description: p.short,
-    alternates: { canonical: `/products/${p.slug}` },
+    alternates: { canonical: `/product/${p.slug}` },
     openGraph: {
       title: `${p.name} - ${spec}`,
       description: p.short,
@@ -46,8 +60,8 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const p = getProduct(slug);
-  if (!p) notFound();
+  const raw = getProduct(slug);
+  if (!raw) notFound();
 
   /**
    * Cross-sells, filtered to what can actually be bought.
@@ -58,25 +72,52 @@ export default async function ProductPage({
    * recommending things with no Add To Cart button. Stock is filtered at render
    * rather than edited out of the data, so the list heals itself when the
    * client restocks.
+   *
+   * Filtered and live-priced together: a candidate that's in the static file
+   * but was just marked out of stock in WooCommerce (or vice versa) should be
+   * judged on the same live status the shopper is about to see, not the
+   * build-time snapshot.
+   *
+   * The candidate pool is still capped, though the original reason (avoiding
+   * a burst of concurrent WooCommerce requests) no longer applies now that
+   * this reads from Supabase - a fast, cheap read regardless of pool size.
+   * Kept anyway since only 3 slots are ever shown; no reason to compute more
+   * than a small buffer beyond the curated list.
    */
-  const pairs = (() => {
-    const curated = (p.pairsWith ?? [])
-      .map(getProduct)
-      .filter((x): x is NonNullable<typeof x> => !!x && x.inStock && x.slug !== p.slug);
+  const MAX_BACKFILL = 6;
+  const candidateSlugs = (() => {
+    const curated = raw.pairsWith ?? [];
+    const backfillPool = products
+      .filter(
+        (o) =>
+          o.slug !== raw.slug &&
+          !curated.includes(o.slug) &&
+          (o.format === "supply"
+            ? raw.presentation === "lyophilized"
+            : o.goals.some((g) => raw.goals.includes(g)))
+      )
+      .map((o) => o.slug);
+    return [...curated, ...backfillPool.slice(0, MAX_BACKFILL)];
+  })();
 
+  // The main product and its cross-sell candidates are unrelated lookups -
+  // fetched together, not one after the other, so this page's total wait is
+  // however long the SLOWER of the two takes, not their sum. Both now read
+  // from Supabase (lib/price-cache.ts), never from WooCommerce directly.
+  const [[p], candidates] = await Promise.all([
+    withCachedPricingForAll([raw]),
+    withCachedPricingForAll(candidateSlugs.map(getProduct).filter((x): x is NonNullable<typeof x> => !!x)),
+  ]);
+
+  const pairs = (() => {
+    const bySlug = new Map(candidates.map((c) => [c.slug, c]));
+    const curated = (p.pairsWith ?? [])
+      .map((s) => bySlug.get(s))
+      .filter((x): x is NonNullable<typeof x> => !!x && x.inStock);
     if (curated.length >= 3) return curated.slice(0, 3);
 
-    // Backfill from the same research goal so the row is never short, and
-    // never padded with something unrelated.
     const seen = new Set([p.slug, ...curated.map((c) => c.slug)]);
-    const backfill = products.filter(
-      (o) =>
-        o.inStock &&
-        !seen.has(o.slug) &&
-        (o.format === "supply"
-          ? p.presentation === "lyophilized"
-          : o.goals.some((g) => p.goals.includes(g)))
-    );
+    const backfill = candidates.filter((c) => c.inStock && !seen.has(c.slug));
     return [...curated, ...backfill].slice(0, 3);
   })();
 
@@ -93,7 +134,7 @@ export default async function ProductPage({
     brand: { "@type": "Brand", name: SITE.name },
     offers: {
       "@type": "Offer",
-      url: `${SITE.url}/products/${p.slug}`,
+      url: `${SITE.url}/product/${p.slug}`,
       priceCurrency: "USD",
       price: p.basePrice.toFixed(2),
       availability: p.inStock
@@ -124,7 +165,7 @@ export default async function ProductPage({
         "@type": "ListItem",
         position: 3,
         name: p.name,
-        item: `${SITE.url}/products/${p.slug}`,
+        item: `${SITE.url}/product/${p.slug}`,
       },
     ],
   };
@@ -151,7 +192,10 @@ export default async function ProductPage({
           </ol>
         </nav>
 
+        {p.format === "spray" && <NasalSprayOffer />}
+
         <div id="pdp-hero" className="grid items-start gap-14 lg:grid-cols-[1fr_480px]">
+          <ViewItemTracker product={p} />
           <Gallery product={p} />
           <BuyBox product={p} />
         </div>
@@ -159,7 +203,10 @@ export default async function ProductPage({
 
       <div className="container-site grid gap-14 pb-20 lg:grid-cols-[1fr_480px]">
         <div className="max-w-[70ch]">
-          {/* What's inside / mechanism */}
+          {/* What's inside / mechanism - omitted entirely when there's
+              nothing to say (e.g. BAC water, where the section was removed
+              on request rather than just left visually empty). */}
+          {(p.blend?.length || p.description.trim()) && (
           <section className="section-pad !pt-12 !pb-0">
             <h2 className="t-display-md">
               {p.blend?.length ? "What's Inside" : "About This Compound"}
@@ -190,21 +237,13 @@ export default async function ProductPage({
               </p>
             ))}
           </section>
-
-          {/* Research areas */}
-          {p.researchAreas.length > 0 && (
-            <section className="section-pad !pb-0">
-              <h2 className="t-display-md">Research Areas</h2>
-              <ul className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
-                {p.researchAreas.map((a) => (
-                  <li key={a.title}>
-                    <h3 className="t-title">{a.title}</h3>
-                    <p className="mt-1 text-[14.5px] leading-relaxed text-muted">{a.body}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
           )}
+
+          {/* Product profile: the client's own spec tables (molecular profile,
+              etc.), shown in place of the old "Research Areas" section. The
+              researchAreas text stays in products.ts but is no longer shown on
+              any product. A product with no entry in PROFILES shows nothing. */}
+          {PROFILES[p.slug] && <ProductProfileSection profile={PROFILES[p.slug]} />}
 
           {/* Literature */}
           {p.refs?.length ? (
@@ -285,13 +324,7 @@ export default async function ProductPage({
         <section className="section-pad bg-surface">
           <div className="container-site">
             <h2 className="t-display-md mb-6">Pairs Well With</h2>
-            <ul className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
-              {pairs.map((x) => (
-                <li key={x.slug}>
-                  <ProductCard product={x} sizes="(max-width: 640px) 90vw, 360px" />
-                </li>
-              ))}
-            </ul>
+            <RelatedProducts products={pairs} sizes="(max-width: 640px) 90vw, 360px" />
           </div>
         </section>
       )}

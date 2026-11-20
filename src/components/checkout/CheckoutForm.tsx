@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/components/cart/CartProvider";
+import CardBrandIcons from "@/components/checkout/CardBrandIcons";
+import { trackEcommerce } from "@/lib/analytics";
 import { money } from "@/lib/pricing";
 import {
   SHIPPING_THRESHOLD,
@@ -65,6 +67,26 @@ export default function CheckoutForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
+
+  // Waits for `mounted` for the same reason ClearCartOnMount does: cart.items
+  // reads empty until localStorage has been read back into state, and this
+  // page can be the first one loaded in a session.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!cart.mounted || !cart.items.length) return;
+    trackEcommerce("begin_checkout", {
+      ecommerce: {
+        currency: "USD",
+        value: cart.total,
+        items: cart.items.map((i) => ({
+          item_id: i.product.slug,
+          item_name: i.product.name,
+          price: i.unit,
+          quantity: i.qty,
+        })),
+      },
+    });
+  }, [cart.mounted]);
 
   const methods = offlineAvailable
     ? PAYMENT_METHODS
@@ -313,6 +335,46 @@ export default function CheckoutForm({
                 style={{ borderColor: "var(--color-line)" }}
               />
             </div>
+
+            <div>
+              <label htmlFor="heardAbout" className="label mb-1.5 block text-muted">
+                How did you hear about us? (Optional)
+              </label>
+              <select
+                id="heardAbout"
+                value={values.heardAbout ?? ""}
+                onChange={(e) => set("heardAbout", e.target.value)}
+                className={input}
+                style={{ borderColor: "var(--color-line)" }}
+              >
+                <option value="">Select one</option>
+                <option value="Google Search">Google Search</option>
+                <option value="Social Media">Social Media</option>
+                <option value="Word of Mouth">Word of Mouth</option>
+                <option value="Previous Customer">Previous Customer</option>
+                <option value="Online Advertisement">Online Advertisement</option>
+                <option value="Event / Trade Show">Event / Trade Show</option>
+                <option value="Research Website">Research Website</option>
+                <option value="Rep.">Rep.</option>
+                <option value="Other">Other</option>
+              </select>
+
+              {/* Rep. and Other both need a name/specifics - same free-text
+                  follow-up, just a different prompt, so one field covers
+                  both rather than two near-identical inputs. */}
+              {(values.heardAbout === "Other" || values.heardAbout === "Rep.") && (
+                <input
+                  id="heardAboutDetail"
+                  type="text"
+                  value={values.heardAboutDetail ?? ""}
+                  onChange={(e) => set("heardAboutDetail", e.target.value)}
+                  placeholder={values.heardAbout === "Rep." ? "Rep's name" : "Please specify"}
+                  aria-label={values.heardAbout === "Rep." ? "Rep's name" : "Please specify how you heard about us"}
+                  className={`${input} mt-2`}
+                  style={{ borderColor: "var(--color-line)" }}
+                />
+              )}
+            </div>
           </div>
         </section>
 
@@ -406,14 +468,20 @@ export default function CheckoutForm({
                 <dt className="text-muted">Subtotal</dt>
                 <dd>{money(cart.subtotal)}</dd>
               </div>
-              {cart.discount > 0 && (
+              {cart.totals.freeSprayCredit > 0 && (
+                <div className="flex justify-between text-teal-dark">
+                  <dt>Free Nasal Spray</dt>
+                  <dd>−{money(cart.totals.freeSprayCredit)}</dd>
+                </div>
+              )}
+              {cart.discount - cart.totals.freeSprayCredit > 0.005 && (
                 <div className="flex justify-between text-teal-dark">
                   <dt>
                     {cart.discountSource === "promo"
                       ? `${cart.promo?.code} (−${Math.round(cart.discountRate * 100)}%)`
                       : `Bundle Discount (−${Math.round(cart.discountRate * 100)}%)`}
                   </dt>
-                  <dd>−{money(cart.discount)}</dd>
+                  <dd>−{money(cart.discount - cart.totals.freeSprayCredit)}</dd>
                 </div>
               )}
               <div className="flex justify-between">
@@ -450,7 +518,22 @@ export default function CheckoutForm({
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    onClick={() => setShipId(m.id)}
+                    onClick={() => {
+                      setShipId(m.id);
+                      trackEcommerce("add_shipping_info", {
+                        ecommerce: {
+                          currency: "USD",
+                          value: cart.total,
+                          shipping_tier: m.label,
+                          items: cart.items.map((i) => ({
+                            item_id: i.product.slug,
+                            item_name: i.product.name,
+                            price: i.unit,
+                            quantity: i.qty,
+                          })),
+                        },
+                      });
+                    }}
                     className="flex w-full items-center gap-3 rounded-sm px-3.5 py-3 text-left transition-colors"
                     style={{
                       border: on
@@ -491,7 +574,22 @@ export default function CheckoutForm({
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => setMethod(m.id)}
+                      onClick={() => {
+                        setMethod(m.id);
+                        trackEcommerce("add_payment_info", {
+                          ecommerce: {
+                            currency: "USD",
+                            value: cart.total,
+                            payment_type: m.id,
+                            items: cart.items.map((i) => ({
+                              item_id: i.product.slug,
+                              item_name: i.product.name,
+                              price: i.unit,
+                              quantity: i.qty,
+                            })),
+                          },
+                        });
+                      }}
                       className="flex w-full items-center gap-3 rounded-sm px-3.5 py-3 text-left transition-colors"
                       style={{
                         border: on
@@ -512,6 +610,7 @@ export default function CheckoutForm({
                         )}
                       </span>
                       <span className="text-[14.5px] font-medium">{m.label}</span>
+                      {m.id === "card" && <CardBrandIcons />}
                     </button>
                     {on && (
                       <p className="mt-1.5 px-1 text-[13px] leading-relaxed text-muted">

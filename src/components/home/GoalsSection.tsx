@@ -10,12 +10,11 @@ export default function GoalsSection() {
   return (
     <section className="section-pad section-round bg-surface">
       <div className="container-site">
-        <Reveal className="mb-9 max-w-[54ch]">
-          <h2 className="t-display-lg">Start With The Outcome</h2>
-          <p className="mt-3 text-[17px] leading-relaxed text-muted">
-            Not sure which compound? Pick the research area and we will narrow
-            the catalog for you.
-          </p>
+        {/* Heading only now (no subtitle underneath), so the gap down to the
+            cards is tighter than the mb-9 that was sized for heading plus a
+            two-line paragraph. */}
+        <Reveal className="mb-6 max-w-[54ch]">
+          <h2 className="t-display-lg">Areas Of Research</h2>
         </Reveal>
 
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -47,7 +46,6 @@ export default function GoalsSection() {
                   />
                   <div className="relative p-6">
                     <h3 className="t-title text-white">{meta.title}</h3>
-                    <p className="mt-1 text-[14px] text-white/80">{meta.sub}</p>
                     <span className="label mt-3 inline-flex items-center gap-1.5 text-white/90">
                       {count} compounds
                       <span

@@ -2,13 +2,13 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
-import { products } from "@/data/products";
+import { products as staticProducts } from "@/data/products";
 import type { Format, Product } from "@/data/types";
 import { FORMAT_META, GOAL_META, GOAL_ORDER } from "@/lib/config";
 import ProductCard from "@/components/product/ProductCard";
 import FormatIcon from "@/components/ui/FormatIcon";
 
-const FORMATS: Format[] = ["vial", "spray", "capsule", "supply"];
+const FORMATS: Format[] = ["vial", "spray", "capsule", "tablet", "supply"];
 
 const SORTS = {
   bestselling: "bestselling",
@@ -18,7 +18,9 @@ const SORTS = {
 } as const;
 type SortKey = keyof typeof SORTS;
 
-const PRICE_MAX = Math.ceil(Math.max(...products.map((p) => p.basePrice)) / 10) * 10;
+// Based on the static catalog, same as everything else at module scope - it
+// only sets the slider's ceiling, so it does not need to track live prices.
+const PRICE_MAX = Math.ceil(Math.max(...staticProducts.map((p) => p.basePrice)) / 10) * 10;
 
 interface Filters {
   format: Format | null;
@@ -26,14 +28,32 @@ interface Filters {
   max: number;
   inStockOnly: boolean;
   sort: SortKey;
+  search: string | null;
 }
 
+/**
+ * Strips everything but letters/digits before comparing, so punctuation a
+ * shopper doesn't think of as meaningful - the hyphen in "BPC-157", the
+ * slash in "Semax / Selank" - doesn't stand between them and a result.
+ * "BPC157", "bpc 157", and "BPC-157" all normalize to the same string.
+ */
+const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
 function apply(list: Product[], f: Partial<Filters>) {
+  const trimmed = f.search?.trim();
+  const q = trimmed ? normalize(trimmed) : null;
   return list
     .filter((p) => (f.format ? p.format === f.format : true))
     .filter((p) => (f.goal ? p.goals.includes(f.goal as never) : true))
     .filter((p) => (f.max != null ? p.basePrice <= f.max : true))
-    .filter((p) => (f.inStockOnly ? p.inStock : true));
+    .filter((p) => (f.inStockOnly ? p.inStock : true))
+    .filter((p) =>
+      q
+        ? normalize(p.name).includes(q) ||
+          normalize(p.short).includes(q) ||
+          (p.blend ?? []).some((b) => normalize(b).includes(q))
+        : true
+    );
 }
 
 function sortList(list: Product[], sort: SortKey) {
@@ -52,7 +72,7 @@ function sortList(list: Product[], sort: SortKey) {
   }
 }
 
-export default function ShopBrowser() {
+export default function ShopBrowser({ products }: { products: Product[] }) {
   const router = useRouter();
   const sp = useSearchParams();
 
@@ -62,6 +82,7 @@ export default function ShopBrowser() {
     max: Number(sp.get("max")) || PRICE_MAX,
     inStockOnly: sp.get("stock") === "1",
     sort: (Object.keys(SORTS).includes(sp.get("sort") ?? "") ? sp.get("sort") : "bestselling") as SortKey,
+    search: sp.get("search")?.trim() || null,
   };
 
   /** All filter state lives in the URL, so a filtered view is shareable and
@@ -78,7 +99,7 @@ export default function ShopBrowser() {
 
   const results = useMemo(
     () => sortList(apply(products, filters), filters.sort),
-    [filters]
+    [products, filters]
   );
 
   // For the empty state: which single filter, if dropped, recovers the most?
@@ -110,7 +131,7 @@ export default function ShopBrowser() {
         count: apply(products, { ...filters, inStockOnly: false }).length,
       });
     return candidates.filter((c) => c.count > 0).sort((a, b) => b.count - a.count)[0] ?? null;
-  }, [results.length, filters]);
+  }, [results.length, products, filters]);
 
   const countFor = (f: Format) =>
     apply(products, { ...filters, format: f }).length;
@@ -120,7 +141,7 @@ export default function ShopBrowser() {
       <header className="mb-7">
         <h1 className="t-display-lg">All Peptides</h1>
         <p className="mt-2 text-[15px] text-muted">
-          {products.length} compounds across vials, sprays, and capsules.
+          {products.length} compounds across vials, sprays, capsules, and tablets.
           Every batch third-party tested.
         </p>
       </header>
@@ -254,7 +275,7 @@ export default function ShopBrowser() {
             In Stock Only
           </label>
 
-          {(filters.format || filters.goal || filters.inStockOnly || filters.max < PRICE_MAX) && (
+          {(filters.format || filters.goal || filters.inStockOnly || filters.max < PRICE_MAX || filters.search) && (
             <button
               type="button"
               onClick={() => router.replace("/shop", { scroll: false })}
@@ -267,8 +288,22 @@ export default function ShopBrowser() {
 
         {/* Grid */}
         <div>
-          <p className="mb-4 font-mono text-[13px] text-muted">
+          <p className="mb-4 flex flex-wrap items-center gap-2.5 font-mono text-[13px] text-muted">
             {results.length} {results.length === 1 ? "result" : "results"}
+            {filters.search && (
+              <span className="inline-flex items-center gap-2 rounded-full border border-teal/40 bg-wash py-1.5 pl-3.5 pr-1.5 text-[13.5px] font-medium text-teal-dark">
+                for &ldquo;{filters.search}&rdquo;
+                <button
+                  type="button"
+                  onClick={() => setParam("search", null)}
+                  aria-label="Clear search and show all products"
+                  title="Clear search and show all products"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-dark text-[15px] leading-none text-white hover:bg-navy"
+                >
+                  &times;
+                </button>
+              </span>
+            )}
           </p>
 
           {results.length === 0 ? (

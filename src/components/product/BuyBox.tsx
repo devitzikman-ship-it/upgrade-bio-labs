@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/data/types";
 import { money, perMg, tierLabel } from "@/lib/pricing";
 import { useCart } from "@/components/cart/CartProvider";
+import { trackEcommerce } from "@/lib/analytics";
 import FormatChip from "@/components/ui/FormatChip";
 import NotifyMe from "./NotifyMe";
 import CoaViewer from "./CoaViewer";
@@ -65,6 +66,11 @@ function useCountTo(value: number, ms = 180) {
 }
 
 export default function BuyBox({ product: p }: { product: Product }) {
+  // `product` arrives already carrying live WooCommerce price/stock - the
+  // page that renders this fetched it server-side before responding, so the
+  // number on screen is never stale and never has to swap after the fact.
+  // See app/product/[slug]/page.tsx for the fetch and its revalidate window.
+
   const { add } = useCart();
   const [tierIdx, setTierIdx] = useState(0);
   // -1 means "nothing chosen yet". Multi-size SKUs deliberately start here so
@@ -278,7 +284,23 @@ export default function BuyBox({ product: p }: { product: Product }) {
       {p.inStock ? (
         <button
           type="button"
-          onClick={() => add(p.slug, qty, activeSize?.label)}
+          onClick={() => {
+            add(p.slug, qty, activeSize?.label);
+            trackEcommerce("add_to_cart", {
+              ecommerce: {
+                currency: "USD",
+                value: lineTotal,
+                items: [
+                  {
+                    item_id: p.slug,
+                    item_name: p.name,
+                    price: tier.unitPrice,
+                    quantity: qty,
+                  },
+                ],
+              },
+            });
+          }}
           disabled={awaitingSize}
           aria-describedby={awaitingSize ? `size-${p.slug}` : undefined}
           className="btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-45"

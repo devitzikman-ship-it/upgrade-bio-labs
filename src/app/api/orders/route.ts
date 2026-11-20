@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getProduct } from "@/data/products";
 import { unitPriceAt } from "@/lib/pricing";
-import { computeTotals, listUnitPrice } from "@/lib/totals";
-import { findPromo } from "@/lib/promo";
+import { computeTotals, discountableSubtotal, listUnitPrice } from "@/lib/totals";
+import { resolvePromoCode } from "@/lib/promo-resolve";
+import { withLivePricing } from "@/lib/live-pricing";
 import {
   checkFirstOrderEligibility,
   recordRedemption,
@@ -17,6 +18,9 @@ import { createOrder, recordWooId } from "@/lib/order-store";
 import { paymentUrlFor, originFromRequest } from "@/lib/payment";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { mirrorOrderToWoo } from "@/lib/woocommerce";
+import { REF_COOKIE, findAffiliate, computeCommissionCents } from "@/lib/affiliates";
+import { RESEARCH_REF_COOKIE } from "@/lib/research-ref";
+import { sendResearchRefNotification } from "@/lib/email";
 
 /**
  * Creates an order. This is the only way an order comes into existence.
@@ -71,7 +75,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "That email address looks wrong." }, { status: 422 });
   }
 
-  const items = (Array.isArray(body.lines) ? body.lines : [])
+  const staticItems = (Array.isArray(body.lines) ? body.lines : [])
     .map((l) => {
       const p = getProduct(String(l.slug));
       const qty = Math.max(1, Math.min(99, Math.floor(Number(l.qty) || 0)));
@@ -81,30 +85,43 @@ export async function POST(req: Request) {
         p.sizes?.some((s) => s.label === l.size && s.tiers?.length)
           ? l.size
           : undefined;
-      return { product: p, qty, size, unit: unitPriceAt(p, qty, size) };
+      return { product: p, qty, size };
     })
-    .filter(Boolean) as {
-      product: NonNullable<ReturnType<typeof getProduct>>;
-      qty: number;
-      size?: string;
-      unit: number;
-    }[];
+    .filter(Boolean) as { product: NonNullable<ReturnType<typeof getProduct>>; qty: number; size?: string }[];
 
-  if (!items.length) {
+  if (!staticItems.length) {
     return NextResponse.json({ error: "Your cart is empty." }, { status: 422 });
   }
 
-  // First-order codes are verified here, against the real email. A returning
-  // customer keeps their bundle savings; only the code drops off.
-  const requested = findPromo(body.promoCode);
-  let promoCode = body.promoCode ?? null;
+  // Repriced from WooCommerce, live, right before this order is priced -
+  // never from whatever the browser last displayed. The product/shop pages
+  // fetch live prices client-side after they render (see lib/live-pricing.ts
+  // and /api/live-price), which keeps them fast and decoupled from
+  // WordPress; this is the one place that actually has to be right, so it
+  // does the equivalent lookup itself rather than trusting that round trip.
+  const items = await Promise.all(
+    staticItems.map(async (i) => {
+      const product = await withLivePricing(i.product);
+      return { ...i, product, unit: unitPriceAt(product, i.qty, i.size) };
+    })
+  );
+
+  // Discount codes are re-resolved here rather than trusted from the client -
+  // this is the same rule the rest of the route follows for money. Covers
+  // both the built-in first-order code and a live WooCommerce coupon lookup
+  // (lib/promo-resolve.ts), so a code retired in WP Admin mid-checkout still
+  // cannot price an order.
+  const subtotalCents = Math.round(discountableSubtotal(items) * 100);
+  const resolvedPromo = await resolvePromoCode(body.promoCode, { subtotalCents });
+  const requested = resolvedPromo.ok ? resolvedPromo.promo : null;
+  let promoRate = requested?.rate ?? 0;
   let promoRejected: string | null = null;
   const jar = await cookies();
   const deviceUsed = !!jar.get(FIRST_ORDER_COOKIE)?.value;
   if (requested?.firstOrderOnly) {
     const check = await checkFirstOrderEligibility(String(c.email), deviceUsed);
     if (!check.eligible) {
-      promoCode = null;
+      promoRate = 0;
       promoRejected = check.reason;
     }
   }
@@ -113,11 +130,29 @@ export async function POST(req: Request) {
   // apply identically however the customer pays.
   const totals = computeTotals({
     items,
-    promoCode,
+    promoRate,
     shippingMethodId: String(body.shippingMethod ?? "standard") as never,
     methodDiscount: method.discount,
   });
   const ship = shippingMethod(String(body.shippingMethod ?? "standard"));
+
+  // The code that genuinely priced this order. Not just "was one typed": it
+  // must have resolved, survived the first-order check, and won against the
+  // bundle rate (the two never stack - see lib/promo.ts). Otherwise the Woo
+  // order would list a coupon that took nothing off.
+  const appliedCouponCode =
+    requested && promoRate > 0 && totals.resolved.source === "promo" ? requested.code : null;
+
+  // Affiliate attribution, if the visit that led here carried ?ref=. Looked
+  // up here rather than trusted from the cookie value alone, so an inactive
+  // or made-up code simply credits nobody instead of recording a commission
+  // against an affiliate that does not exist.
+  const refCode = jar.get(REF_COOKIE)?.value ?? null;
+  const researchRef = !!jar.get(RESEARCH_REF_COOKIE)?.value;
+  const affiliate = await findAffiliate(refCode);
+  const commissionCents = affiliate
+    ? computeCommissionCents(cents(totals.total), cents(totals.shipping), affiliate.commissionBps)
+    : 0;
 
   const orderNumber = generateOrderNumber();
 
@@ -130,6 +165,15 @@ export async function POST(req: Request) {
       { status: 503 }
     );
   }
+
+  // Optional at checkout. The detail field only means something alongside
+  // "Other" or "Rep." - dropped otherwise so a stray value can't linger from
+  // a prior selection the customer changed their mind about.
+  const heardAbout = String(c.heardAbout ?? "").trim() || null;
+  const heardAboutDetail =
+    heardAbout === "Other" || heardAbout === "Rep."
+      ? String(c.heardAboutDetail ?? "").trim() || null
+      : null;
 
   // Adapts to whichever schema the database currently has - see order-store.
   const saved = await createOrder({
@@ -160,6 +204,12 @@ export async function POST(req: Request) {
     totalCents: cents(totals.total),
     distinctCompounds: totals.distinctCompounds,
     discountRate: totals.discountRate,
+    refCode: affiliate?.code ?? null,
+    affiliateId: affiliate?.id ?? null,
+    commissionCents,
+    heardAbout,
+    heardAboutDetail,
+    researchRef,
     items: items.map((i) => ({
       slug: i.product.slug,
       name: i.product.name,
@@ -178,6 +228,32 @@ export async function POST(req: Request) {
     );
   }
 
+  // Notify the team when this order is connected to
+  // peptideswellnessresearch.com, by either signal: the Referer-header
+  // cookie (automatic, but easily lost - many sites' own referrer-policy
+  // stops the header from ever reaching us, entirely outside our control),
+  // or the customer explicitly picking "Research Website" in the "How did
+  // you hear about us?" dropdown (manual, but far more dependable). Either
+  // one alone is enough to notify - they are not required to agree.
+  //
+  // Awaited so a failure is logged against the request that caused it, but
+  // never allowed to fail the order itself - same resilience pattern as the
+  // WooCommerce mirror below: the sale is already recorded, and an email
+  // provider outage must not cost it.
+  const isResearchReferral = researchRef || heardAbout === "Research Website";
+  if (isResearchReferral) {
+    try {
+      await sendResearchRefNotification({
+        orderNumber,
+        email: String(c.email).trim().toLowerCase(),
+        totalCents: cents(totals.total),
+        items: items.map((i) => `${i.qty}x ${i.product.name}`),
+      });
+    } catch (e) {
+      console.error("[research-ref] notification failed", e);
+    }
+  }
+
   // Mirror into WooCommerce, where ShipStation, UPS Labels and UBL Invoices
   // pick orders up. Awaited so a mirror failure is logged against the request
   // that caused it, but its result is deliberately ignored: the order is
@@ -188,7 +264,19 @@ export async function POST(req: Request) {
     paymentMethod: method.id,
     email: String(c.email).trim().toLowerCase(),
     phone: String(c.phone ?? "").trim() || null,
-    notes: String(c.notes ?? "").trim() || null,
+    // "How did you hear about us?" rides along here specifically because
+    // this field becomes WooCommerce's customer_note, which is what its own
+    // native order-confirmation email actually displays - there is no
+    // separate email-sending code in this app to attach it to instead.
+    notes:
+      [
+        String(c.notes ?? "").trim(),
+        heardAbout
+          ? `Heard about us: ${heardAbout}${heardAboutDetail ? ` (${heardAboutDetail})` : ""}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" | ") || null,
     firstName: String(c.firstName ?? ""),
     lastName: String(c.lastName ?? ""),
     address1: String(c.address1 ?? ""),
@@ -201,6 +289,12 @@ export async function POST(req: Request) {
     // Tier savings are carried per line; only the order-level portion of the
     // discount becomes a fee line, or it would be subtracted twice.
     orderDiscountCents: cents(totals.totalDiscount - totals.tierSavings),
+    couponCode: appliedCouponCode,
+    couponDiscountCents: appliedCouponCode ? cents(totals.rateDiscount) : 0,
+    totalCents: cents(totals.total),
+    refCode: affiliate?.code ?? null,
+    affiliateName: affiliate?.name ?? null,
+    commissionCents,
     items: items.map((i) => ({
       slug: i.product.slug,
       name: i.product.name,

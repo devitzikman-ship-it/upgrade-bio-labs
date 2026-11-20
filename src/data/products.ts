@@ -36,7 +36,7 @@ export const products: Product[] = [
       }
     ],
     "coaUrl": "https://upgradebiolabs.com/wp-content/uploads/2026/02/COA3109_5AMINO.pdf",
-    "inStock": false,
+    "inStock": true,
     "short": "NNMT inhibitor studied for adipocyte metabolism and NAD salvage.",
     "description": "5-Amino-1MQ is a synthetic small molecule developed for laboratory research. It selectively targets the NNMT enzyme (nicotinamide N-methyltransferase), which makes it a tool for controlled investigation of metabolic pathways, fat metabolism, and cellular energy regulation. Preclinical work examines NNMT inhibition and its downstream metabolic effects.",
     "researchAreas": [],
@@ -232,7 +232,7 @@ export const products: Product[] = [
   },
   {
     "slug": "bac-water-hospira-brand",
-    "name": "BAC Water - Hospira",
+    "name": "BAC Water",
     "format": "supply",
     "goals": [],
     "doseLabel": "30 ML",
@@ -246,8 +246,8 @@ export const products: Product[] = [
       }
     ],
     "inStock": true,
-    "short": "30ml bacteriostatic water. Hospira brand, benzyl alcohol preserved.",
-    "description": "Bacteriostatic water for reconstitution, Hospira brand, 30ml multi-dose vial preserved with 0.9% benzyl alcohol. The preservative is what allows repeated withdrawals from a single vial without microbial growth, which is why it is the standard diluent for lyophilized research peptides.",
+    "short": "30ml bacteriostatic water, benzyl alcohol preserved.",
+    "description": "",
     "researchAreas": [],
     "pairsWith": [
       "bpc-157",
@@ -275,7 +275,7 @@ export const products: Product[] = [
     ],
     "inStock": true,
     "short": "3ml bacteriostatic water for single-vial reconstitution.",
-    "description": "Bacteriostatic water for reconstitution in a 3ml vial, preserved with benzyl alcohol. Sized for single-vial reconstitution where a 30ml multi-dose vial would exceed the working volume needed.",
+    "description": "",
     "researchAreas": [],
     "pairsWith": [
       "bac-water-hospira-brand",
@@ -1042,19 +1042,19 @@ export const products: Product[] = [
     "goals": [
       "skin"
     ],
-    "doseMg": 100,
-    "doseLabel": "100mg",
+    "doseMg": 30,
+    "doseLabel": "30mg",
     "volumeMl": 15,
     "purity": "≥99%",
-    "basePrice": 85,
+    "basePrice": 65,
     "tiers": [
       {
         "minQty": 1,
-        "unitPrice": 85
+        "unitPrice": 65
       }
     ],
     "coaUrl": "https://upgradebiolabs.com/wp-content/uploads/2026/04/Upgr2604100287GHKCUSPRAY-1.pdf",
-    "inStock": false,
+    "inStock": true,
     "short": "Copper tripeptide in a measured spray format.",
     "description": "A 100mg bottle delivering 500mcg per actuation. GHK-Cu (glycyl-L-histidyl-L-lysine copper) is a naturally occurring copper-binding peptide studied for regenerative, dermal and anti-inflammatory signaling. Research areas include collagen and elastin synthesis, hair-follicle work, wound-bed matrix deposition, and copper delivery in the context of antioxidant enzyme activity.",
     "researchAreas": [],
@@ -1213,7 +1213,7 @@ export const products: Product[] = [
       }
     ],
     "coaUrl": "https://upgradebiolabs.com/wp-content/uploads/2026/02/COA3027GlutathioneNasal.pdf",
-    "inStock": true,
+    "inStock": false,
     "short": "500mg glutathione per bottle, pre-mixed for measured actuation.",
     "description": "Glutathione supplied as a pre-mixed spray at 500mg per bottle. Glutathione is the principal intracellular antioxidant and redox buffer; research on non-oral delivery routes centers on the poor oral bioavailability of the intact tripeptide.",
     "researchAreas": [
@@ -1329,6 +1329,40 @@ export const products: Product[] = [
         "minQty": 5,
         "label": "best value",
         "unitPrice": 63.0
+      }
+    ],
+    "sizes": [
+      {
+        "label": "10mg",
+        "doseMg": 10,
+        "doseLabel": "10 MG",
+        "tiers": [
+          {
+            "minQty": 1,
+            "label": "most popular",
+            "unitPrice": 70.0
+          },
+          {
+            "minQty": 3,
+            "unitPrice": 66.5
+          },
+          {
+            "minQty": 5,
+            "label": "best value",
+            "unitPrice": 63.0
+          }
+        ]
+      },
+      {
+        "label": "5mg",
+        "doseMg": 5,
+        "doseLabel": "5 MG",
+        "tiers": [
+          {
+            "minQty": 1,
+            "unitPrice": 49.0
+          }
+        ]
       }
     ],
     "coaUrl": "https://upgradebiolabs.com/wp-content/uploads/2026/02/Upgr2512120038.pdf",
@@ -1657,7 +1691,7 @@ export const products: Product[] = [
     "refs": [
       "https://pmc.ncbi.nlm.nih.gov/articles/PMC2431115/"
     ],
-    "inStock": true,
+    "inStock": false,
     "short": "500mcg per capsule, 60 count. Oral inflammatory-signaling research.",
     "description": "Each bottle contains 60 capsules at 500mcg per capsule. KPV (Lys-Pro-Val) is the C-terminal tripeptide fragment of alpha-melanocyte-stimulating hormone. Research focuses on anti-inflammatory, antimicrobial and wound-repair signaling, with particular interest in gastrointestinal and dermal models, and on its ability to modulate immune signaling without broad immunosuppression.",
     "researchAreas": [],
@@ -1860,7 +1894,7 @@ export const products: Product[] = [
       "https://pmc.ncbi.nlm.nih.gov/articles/PMC6240568/",
       "https://pubmed.ncbi.nlm.nih.gov/9467534/"
     ],
-    "inStock": false,
+    "inStock": true,
     "short": "Oral ghrelin mimetic studied for sustained GH and IGF-1 elevation.",
     "description": "MK-677 (ibutamoren) is a non-peptide growth hormone secretagogue. Research examines its stimulation of endogenous growth hormone and IGF-1, and the downstream endpoints that follow, including lean-mass and bone-density measures and sleep architecture.",
     "researchAreas": [],
@@ -1900,6 +1934,40 @@ export const products: Product[] = [
         "minQty": 5,
         "label": "best value",
         "unitPrice": 67.5
+      }
+    ],
+    "sizes": [
+      {
+        "label": "10mg",
+        "doseMg": 10,
+        "doseLabel": "10 MG",
+        "tiers": [
+          {
+            "minQty": 1,
+            "label": "most popular",
+            "unitPrice": 75.0
+          },
+          {
+            "minQty": 3,
+            "unitPrice": 71.25
+          },
+          {
+            "minQty": 5,
+            "label": "best value",
+            "unitPrice": 67.5
+          }
+        ]
+      },
+      {
+        "label": "40mg",
+        "doseMg": 40,
+        "doseLabel": "40 MG",
+        "tiers": [
+          {
+            "minQty": 1,
+            "unitPrice": 190.0
+          }
+        ]
       }
     ],
     "coaUrl": "https://upgradebiolabs.com/wp-content/uploads/2026/03/MOTS-c_70-202607-29_COA.pdf",
@@ -2013,6 +2081,50 @@ export const products: Product[] = [
         "minQty": 5,
         "label": "best value",
         "unitPrice": 54.0
+      }
+    ],
+    "sizes": [
+      {
+        "label": "500mg",
+        "doseMg": 500,
+        "doseLabel": "500 MG",
+        "tiers": [
+          {
+            "minQty": 1,
+            "label": "most popular",
+            "unitPrice": 60.0
+          },
+          {
+            "minQty": 3,
+            "unitPrice": 57.0
+          },
+          {
+            "minQty": 5,
+            "label": "best value",
+            "unitPrice": 54.0
+          }
+        ]
+      },
+      {
+        "label": "1000mg",
+        "doseMg": 1000,
+        "doseLabel": "1000 MG",
+        "tiers": [
+          {
+            "minQty": 1,
+            "label": "most popular",
+            "unitPrice": 95.0
+          },
+          {
+            "minQty": 3,
+            "unitPrice": 90.25
+          },
+          {
+            "minQty": 5,
+            "label": "best value",
+            "unitPrice": 85.50
+          }
+        ]
       }
     ],
     "coaUrl": "https://upgradebiolabs.com/wp-content/uploads/2026/02/Upgr2512090073.pdf",
@@ -2382,7 +2494,7 @@ export const products: Product[] = [
     "inStock": true,
     "bestseller": true,
     "short": "Research-grade triple receptor agonist for metabolic study designs.",
-    "description": "RT-3 is supplied as a research-grade triple receptor agonist, acting at the glucagon-like peptide-1, glucose-dependent insulinotropic polypeptide, and glucagon receptors. Triple-agonist research examines whether adding glucagon-receptor activity to combined incretin signaling produces effects on energy expenditure and body composition beyond what dual agonism achieves.",
+    "description": "RT-3 is supplied as a research-grade triple receptor agonist, acting at the glucagon-like peptide-1, glucose-dependent insulinotropic polypeptide, and glucagon receptors.",
     "researchAreas": [
       {
         "title": "Triple Receptor Signaling",
@@ -3122,7 +3234,7 @@ export const products: Product[] = [
       }
     ],
     "coaUrl": "https://upgradebiolabs.com/wp-content/uploads/2026/02/COA3107_Hair.pdf",
-    "inStock": false,
+    "inStock": true,
     "short": "Three-agent topical solution for follicle and androgen-pathway research.",
     "description": "A topical research solution combining three compounds with distinct mechanisms in hair-follicle study: minoxidil as a potassium-channel opener and vasodilator, RU-58841 as a topical androgen-receptor antagonist, and finasteride as a 5-alpha-reductase inhibitor. Supplied as a pre-mixed solution for topical laboratory use.",
     "researchAreas": [
@@ -3484,6 +3596,158 @@ export const products: Product[] = [
     "copySource": "authored",
     "image": "/products/wolverine-blendbpc-157-tb-500.webp",
     "sourceImage": "https://upgradebiolabs.com/wp-content/uploads/2026/02/Wolverine-Blend-1.jpg"
+  },
+  {
+    "slug": "dihexa-capsules",
+    "name": "Dihexa Capsules",
+    "format": "capsule",
+    "goals": [
+      "cognitive"
+    ],
+    "doseMg": 3000,
+    "doseLabel": "50 MG Per Capsule",
+    "countCt": 60,
+    "purity": "≥99%",
+    "basePrice": 125.0,
+    "tiers": [
+      {
+        "minQty": 1,
+        "unitPrice": 125.0
+      }
+    ],
+    "inStock": true,
+    "short": "Angiotensin IV analog studied for HGF/c-Met signaling in oral capsule form.",
+    "description": "Dihexa supplied as 50mg capsules, 60 count per bottle. Dihexa is an angiotensin IV analog studied for hepatocyte growth factor (HGF) and c-Met receptor signaling in synaptogenesis and dendritic spine formation research.",
+    "researchAreas": [
+      {
+        "title": "Synaptogenesis",
+        "body": "Studied for HGF/c-Met signaling and dendritic spine formation."
+      }
+    ],
+    "pairsWith": [
+      "dihexa-semax-selank-spray",
+      "5-amino-1-mq",
+      "bac-water-hospira-brand"
+    ],
+    "copySource": "authored",
+    "image": "/products/dihexa-capsules.webp",
+    "sourceImage": "/products/dihexa-capsules.webp"
+  },
+  {
+    "slug": "vial-slider-container",
+    "name": "Vial Slider Container",
+    "format": "supply",
+    "goals": [],
+    "doseLabel": "Holds 5 x 3ml Vials",
+    "purity": "N/A",
+    "basePrice": 20.0,
+    "tiers": [
+      {
+        "minQty": 1,
+        "unitPrice": 20.0
+      }
+    ],
+    "inStock": true,
+    "short": "Slide-out travel tray for 5 standard 3ml vials.",
+    "description": "A slide-out storage tray sized for five standard 3ml vials, with a snap-shut cover. Convenient for keeping research vials organized and protected while traveling.",
+    "researchAreas": [],
+    "pairsWith": [
+      "bac-water-3ml",
+      "bpc-157",
+      "vial-storage-case"
+    ],
+    "copySource": "authored",
+    "image": "/products/vial-slider-container.webp",
+    "sourceImage": "/products/vial-slider-container.webp"
+  },
+  {
+    "slug": "vial-storage-case",
+    "name": "Vial Storage Case",
+    "format": "supply",
+    "goals": [],
+    "doseLabel": "Holds 4 Vials",
+    "purity": "N/A",
+    "basePrice": 15.0,
+    "tiers": [
+      {
+        "minQty": 1,
+        "unitPrice": 15.0
+      }
+    ],
+    "inStock": true,
+    "short": "Compact hinged case for 4 vials.",
+    "description": "A compact hinged storage case with four molded vial slots and a secure clasp. Great for traveling with your research vials.",
+    "researchAreas": [],
+    "pairsWith": [
+      "bac-water-3ml",
+      "bpc-157",
+      "vial-slider-container"
+    ],
+    "copySource": "authored",
+    "image": "/products/vial-storage-case.webp",
+    "sourceImage": "/products/vial-storage-case.webp"
+  },
+  {
+    "slug": "ghk-cu-cream",
+    "name": "GHK-Cu Cream",
+    "format": "vial",
+    "presentation": "topical",
+    "goals": [
+      "skin"
+    ],
+    "doseLabel": "1.7 fl oz / 50 ml",
+    "volumeMl": 50,
+    "purity": "99%",
+    "basePrice": 79.0,
+    "tiers": [
+      {
+        "minQty": 1,
+        "unitPrice": 79.0
+      }
+    ],
+    "inStock": true,
+    "priceHidden": false,
+    "short": "Daily face cream with 99% pure GHK-Cu copper tripeptide and a PAL-150 peptide complex.",
+    "description": "1.7 fl oz / 50 ml frosted glass bottle with white cap.\n\n* GHK-Cu Copper Tri-Peptide-1 99% - PREMIUM COSMETIC GRADE\n* PAL-150 Peptide Complex (Palmitoyl Tripeptide-1 + Palmitoyl Tetrapeptide-7)\n\nMeet your new daily ritual for deeply nourished, radiant-looking skin. This luxurious face cream is infused with Copper Tripeptide-1, Peptides, Hyaluronic Acid, Panthenol, and antioxidant-rich botanical oils to leave skin feeling soft, smooth, and refreshed with a healthy-looking glow.\n\nCrafted with Shea Butter, Cocoa Butter, Jojoba Oil, Pomegranate Seed Oil, Rosehip Oil, and Prickly Pear Oil, this ultra-hydrating formula helps replenish moisture while delivering a silky, velvety finish. A touch of Methylene Blue and Green Tea Extract gives this cream a modern, elevated edge designed for those who want premium skincare with a clean, sophisticated feel.\n\nLightly scented with natural Orange Peel Oil, this rich yet elegant moisturizer melts effortlessly into the skin, making it perfect for both day and night hydration.\n\nKey Ingredients:\n* PURE 99% GKU-Cu Copper Peptide\n* Peptide Complex\n* Hyaluronic Acid\n* Methylene Blue\n* Organic Coconut Oil\n* Jojoba Oil\n* Organic Green Tea",
+    "researchAreas": [],
+    "pairsWith": [
+      "ghk-cu",
+      "ghk-cu-capsules",
+      "ghk-cu-spray"
+    ],
+    "copySource": "authored",
+    "image": "/products/ghk-cu-cream.webp",
+    "sourceImage": "/products/ghk-cu-cream.webp"
+  },
+  {
+    "slug": "nad-sublingual-tablets",
+    "name": "NAD+ Sublingual Dissolvable Tablets (Mint Flavor)",
+    "format": "tablet",
+    "goals": [
+      "longevity"
+    ],
+    "doseLabel": "Mint Flavor",
+    "purity": "≥99%",
+    "basePrice": 65.0,
+    "tiers": [
+      {
+        "minQty": 1,
+        "label": "most popular",
+        "unitPrice": 65.0
+      }
+    ],
+    "inStock": true,
+    "short": "Sublingual NAD+ dissolvable tablet, mint flavor. Cellular energy metabolism research.",
+    "description": "NAD+ (Nicotinamide Adenine Dinucleotide) is a naturally occurring coenzyme found in living cells, supplied here as a sublingual dissolvable tablet in mint flavor. It is characterized in published research on cellular energy metabolism and DNA-repair pathways. This product is sold strictly as a research material and carries no representation of any physiological effect or therapeutic application.",
+    "researchAreas": [],
+    "pairsWith": [
+      "nad",
+      "nad-500-spray",
+      "mots-c"
+    ],
+    "copySource": "authored",
+    "image": "/products/nad-sublingual-tablets.webp",
+    "sourceImage": "/products/nad-sublingual-tablets.webp"
   }
 ];
 
